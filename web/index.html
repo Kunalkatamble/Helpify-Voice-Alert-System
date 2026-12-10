@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Helpify — Multilingual Emergency Voice Alert System</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" class="brand-link" aria-label="Helpify Home">
+        <div class="brand-icon" id="brand-beacon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2v4M4.93 4.93l2.83 2.83M2 12h4M19.07 4.93l-2.83 2.83M18 12h4" stroke-linecap="round" />
+            <path d="M7 18v-5a5 5 0 0 1 10 0v5" />
+            <rect x="5" y="18" width="14" height="3" rx="1.5" />
+          </svg>
+        </div>
+        <div>
+          <h1>Help<span>ify</span></h1>
+          <p class="subtitle">Multilingual Emergency Voice Alert · English · ಕನ್ನಡ · हिन्दी · मराठी</p>
+        </div>
+      </a>
+    </div>
+
+    <nav class="nav-links" aria-label="Primary Navigation">
+      <a href="/" class="nav-link active">Dashboard</a>
+      <a href="/about" class="nav-link">About</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <div class="engine-pill" id="engine-pill">
+        <span class="dot"></span>
+        <span id="engine-text">Initializing Shield...</span>
+      </div>
+
+      <div class="sound-control-group">
+        <select id="select-alarm-sound" class="select-sound" aria-label="Select emergency alert sound">
+          <option value="dual-siren">Dual-Tone Siren</option>
+          <option value="police-sweep">Emergency Sweep</option>
+          <option value="morse-sos">SOS Morse (... --- ...)</option>
+          <option value="klaxon-pulse">Klaxon Hazard Horn</option>
+          <option value="urgent-chime">Urgent Tri-Chime</option>
+        </select>
+        <button class="btn btn-sm btn-ghost" id="btn-test-alarm" type="button" title="Preview selected alert sound">
+          ▶ Test
+        </button>
+        <button class="btn btn-ghost" id="btn-audio-alarm" type="button" title="Toggle audible alert when SOS is detected">
+          <span id="alarm-icon">🔔</span>
+          <span id="alarm-label">Alert: ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Dynamic Animated Emergency SOS Alert Banner -->
+    <section class="alert-banner safe anim-enter" id="sos-banner">
+      <div class="alert-left">
+        <div class="alert-pulse-wrap">
+          <div class="alert-ring"></div>
+          <div class="alert-ring alert-ring-2"></div>
+          <div class="alert-badge-icon" id="alert-icon">🛡️</div>
+        </div>
+        <div class="alert-copy">
+          <div class="alert-eyebrow" id="alert-eyebrow">HELPIFY SHIELD ACTIVE · ACOUSTIC GUARD READY</div>
+          <h2 class="alert-title" id="alert-title">No Emergency SOS Detected</h2>
+          <p class="alert-meta" id="alert-meta">
+            Start live microphone monitoring, upload an audio clip, or test a multilingual SOS sample below.
+          </p>
+        </div>
+      </div>
+      <div class="alert-right">
+        <div class="detected-lang-chip hidden" id="detected-lang-chip">
+          <span class="chip-label">DETECTED LANGUAGE</span>
+          <strong id="detected-lang-value">—</strong>
+        </div>
+        <button class="btn btn-ack hidden" id="btn-acknowledge" type="button">Acknowledge &amp; Reset</button>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Command Grid -->
+    <div class="dashboard-grid">
+      <!-- Left Column: Live Mic Monitor + Audio Upload & Quick Test -->
+      <div class="col-main">
+        <!-- Live Microphone Monitoring Card -->
+        <section class="card anim-enter anim-delay-1">
+          <div class="card-header">
+            <div>
+              <h3>🎙️ Live Microphone SOS Monitor</h3>
+              <p>Continuous real-time voice analysis across 4 emergency languages</p>
+            </div>
+            <span class="live-tag" id="mic-state-badge">STANDBY</span>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="waveform-canvas" width="760" height="164"></canvas>
+            <div class="canvas-overlay-stats">
+              <span id="stat-signal">Signal: Standby</span>
+              <span id="stat-latency">Response: — ms</span>
+            </div>
+          </div>
+
+          <div class="mic-controls">
+            <button class="btn btn-primary btn-lg" id="btn-mic-toggle" type="button">
+              <span id="mic-btn-icon">▶</span>
+              <span id="mic-btn-text">Start Live SOS Monitoring</span>
+            </button>
+
+            <div class="sliders-row">
+              <label class="slider-group">
+                <span>Alert Sensitivity: <strong id="val-threshold">55%</strong></span>
+                <input type="range" id="input-threshold" min="35" max="90" value="55" />
+              </label>
+              <label class="slider-group">
+                <span>Verification Mode: <strong id="val-confirm">1x Instant</strong></span>
+                <input type="range" id="input-confirm" min="1" max="3" value="1" />
+              </label>
+            </div>
+          </div>
+
+          <div class="phrase-hints">
+            <span class="hint-chip"><strong>EN:</strong> "Help!", "Save me!"</span>
+            <span class="hint-chip"><strong>KN:</strong> "ಕಾಪಾಡಿ!" (Kapadi), "ಸಹಾಯ ಮಾಡಿ!"</span>
+            <span class="hint-chip"><strong>HI:</strong> "बचाओ!" (Bachao), "मदद करो!"</span>
+            <span class="hint-chip"><strong>MR:</strong> "वाचवा!" (Wachwa), "मदत करा!"</span>
+          </div>
+        </section>
+
+        <!-- Audio File Check & Quick Multilingual Test Card -->
+        <section class="card anim-enter anim-delay-2">
+          <div class="card-header">
+            <div>
+              <h3>📂 Audio Clip Check &amp; Quick Multilingual Test</h3>
+              <p>Upload a recording (WAV, MP3, M4A, FLAC, OGG, WebM) or test built-in SOS samples</p>
+            </div>
+          </div>
+
+          <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload audio file for SOS detection">
+            <input type="file" id="file-input" accept=".wav,.mp3,.m4a,.flac,.ogg,.webm,audio/*" hidden />
+            <div class="dropzone-inner">
+              <div class="drop-icon">⬆️</div>
+              <div>
+                <strong>Drop an audio recording here or <span class="link-accent">browse files</span></strong>
+                <p>Analyzed locally inside Helpify (max 5 MB, zero cloud upload)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="audio-preview-bar hidden" id="audio-preview-bar">
+            <span class="preview-name" id="preview-filename">clip.wav</span>
+            <audio id="audio-player" controls preload="metadata"></audio>
+          </div>
+
+          <div class="demo-section">
+            <div class="demo-label">One-Click Multilingual Test Clips (Plays &amp; Classifies):</div>
+            <div class="demo-buttons" id="demo-buttons">
+              <span class="muted-small">Loading sample clips...</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Confidence Meters + SOS Incident Log -->
+      <div class="col-side">
+        <!-- Real-Time Language Confidence Meters -->
+        <section class="card anim-enter anim-delay-1">
+          <div class="card-header">
+            <div>
+              <h3>📊 Multilingual SOS Confidence</h3>
+              <p>Real-time distress probability across supported languages</p>
+            </div>
+            <div class="sos-risk-pill" id="total-sos-pill">SOS Risk: 0%</div>
+          </div>
+
+          <div class="prob-list" id="prob-list">
+            <!-- Populated safely via DOM APIs -->
+          </div>
+        </section>
+
+        <!-- Persistent SOS Incident Log -->
+        <section class="card anim-enter anim-delay-2">
+          <div class="card-header">
+            <div>
+              <h3>🚨 Emergency SOS Log <span class="count-badge" id="log-count">0</span></h3>
+              <p>Timestamped incident history on this device</p>
+            </div>
+            <div class="toolbar-btns">
+              <button class="btn btn-sm btn-ghost" id="btn-export-logs" type="button">Export CSV</button>
+              <button class="btn btn-sm btn-ghost-danger" id="btn-clear-logs" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div class="log-list" id="log-list">
+            <div class="empty-state">No SOS alerts logged yet. Start monitoring or run a quick test.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>&copy; 2026 <strong>Helpify</strong> &middot; Multilingual Emergency Voice Alert System. All Rights Reserved.</p>
+      <p class="footer-team">
+        Built by <strong>Kunal Katamble</strong>, <strong>Abhishek Bhat</strong>, <strong>Harsh Deep Saa S</strong> &amp; <strong>Jayashri</strong>
+        &middot; <a href="/about" class="footer-link">About Project &amp; Team</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

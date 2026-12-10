@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Helpify — Multilingual Emergency Voice Alert System</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+  <div class="bg-glow bg-glow-3"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" class="brand-link" aria-label="Helpify Dashboard">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2v4M4.93 4.93l2.83 2.83M2 12h4M19.07 4.93l-2.83 2.83M18 12h4" stroke-linecap="round" />
+            <path d="M7 18v-5a5 5 0 0 1 10 0v5" />
+            <rect x="5" y="18" width="14" height="3" rx="1.5" />
+          </svg>
+        </div>
+        <div>
+          <h1>Help<span>ify</span></h1>
+          <p class="subtitle">Multilingual Emergency Voice Alert · English · ಕನ್ನಡ · हिन्दी · मराठी</p>
+        </div>
+      </a>
+    </div>
+
+    <nav class="nav-links" aria-label="Primary Navigation">
+      <a href="/" class="nav-link">Dashboard</a>
+      <a href="/about" class="nav-link active">About</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <a href="/" class="btn btn-primary">Launch Live Monitor</a>
+    </div>
+  </header>
+
+  <main class="container about-container">
+    <!-- Hero Section -->
+    <section class="about-hero card anim-enter">
+      <div class="hero-beacon-wrap" aria-hidden="true">
+        <div class="hero-ring hero-ring-1"></div>
+        <div class="hero-ring hero-ring-2"></div>
+        <div class="hero-ring hero-ring-3"></div>
+        <div class="hero-core">🛡️</div>
+      </div>
+      <div class="hero-content">
+        <span class="hero-kicker">VOICE-POWERED EMERGENCY PROTECTION</span>
+        <h2>About <span>Helpify</span></h2>
+        <p class="hero-lead">
+          <strong>Helpify</strong> is a real-time, privacy-first Multilingual Emergency Voice Alert System designed to recognize spoken SOS distress calls immediately across <strong>English</strong>, <strong>Kannada</strong>, <strong>Hindi</strong>, and <strong>Marathi</strong> — even amidst everyday speech and ambient noise.
+        </p>
+        <div class="hero-badges">
+          <span class="hero-pill">🎙️ Real-Time 16 kHz Acoustic Guard</span>
+          <span class="hero-pill">🌐 4 SOS Languages + Ambient Filter</span>
+          <span class="hero-pill">🔔 5 Selectable Emergency Sirens</span>
+          <span class="hero-pill">🔒 100% Local &amp; Security-Hardened</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- How Helpify Works -->
+    <section class="card anim-enter anim-delay-1">
+      <div class="card-header">
+        <div>
+          <h3>⚡ How Helpify Works</h3>
+          <p>End-to-end acoustic distress detection pipeline running locally on your device</p>
+        </div>
+      </div>
+      <div class="pipeline-grid">
+        <article class="pipeline-step">
+          <div class="step-num">01</div>
+          <h4>Voice Capture</h4>
+          <p>Continuously buffers 16 kHz mono audio from your microphone or checks uploaded recordings cleanly in memory.</p>
+        </article>
+        <article class="pipeline-step">
+          <div class="step-num">02</div>
+          <h4>Speech Representation</h4>
+          <p>Extracts rich 1,536-dimensional acoustic speech embeddings via frozen WavLM representations.</p>
+        </article>
+        <article class="pipeline-step">
+          <div class="step-num">03</div>
+          <h4>Multilingual Detection</h4>
+          <p>Distinguishes genuine SOS distress calls across English, Kannada, Hindi, and Marathi from normal speech.</p>
+        </article>
+        <article class="pipeline-step">
+          <div class="step-num">04</div>
+          <h4>Instant Alert &amp; Log</h4>
+          <p>Triggers animated visual SOS banners, selectable multi-tone emergency sirens, and timestamped incident logs.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Supported Languages -->
+    <section class="card anim-enter anim-delay-2">
+      <div class="card-header">
+        <div>
+          <h3>🗣️ Supported Languages &amp; Distress Phrases</h3>
+          <p>Trained to detect urgent calls for help while ignoring non-emergency background conversation</p>
+        </div>
+      </div>
+      <div class="lang-grid">
+        <article class="lang-card lang-en">
+          <div class="lang-tag">ENGLISH</div>
+          <h4>English SOS</h4>
+          <p>"Help!", "Help me!", "Save me!", "Emergency!", "SOS!"</p>
+        </article>
+        <article class="lang-card lang-kn">
+          <div class="lang-tag">ಕನ್ನಡ · KANNADA</div>
+          <h4>Kannada SOS</h4>
+          <p>"ಕಾಪಾಡಿ!" (Kapadi), "ಸಹಾಯ ಮಾಡಿ!" (Sahaya madi), "ಅಮ್ಮಾ ಕಾಪಾಡಿ!"</p>
+        </article>
+        <article class="lang-card lang-hi">
+          <div class="lang-tag">हिन्दी · HINDI</div>
+          <h4>Hindi SOS</h4>
+          <p>"बचाओ!" (Bachao), "मेरी मदद करो!" (Meri madad karo), "कोई बचाओ!"</p>
+        </article>
+        <article class="lang-card lang-mr">
+          <div class="lang-tag">मराठी · MARATHI</div>
+          <h4>Marathi SOS</h4>
+          <p>"वाचवा!" (Wachwa), "मला मदत करा!" (Mala madat kara), "धावा वाचवा!"</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Team Section -->
+    <section class="card anim-enter anim-delay-3">
+      <div class="card-header">
+        <div>
+          <h3>👥 Project Creators &amp; Team</h3>
+          <p>The team behind Helpify — Multilingual Emergency Voice Alert System</p>
+        </div>
+      </div>
+      <div class="team-grid">
+        <article class="team-card">
+          <div class="team-avatar avatar-lead">KK</div>
+          <h4>Kunal Katamble</h4>
+          <span class="team-role">Project Lead &amp; Developer</span>
+          <p>Project conception, system integration, and multilingual emergency voice alert design.</p>
+        </article>
+        <article class="team-card">
+          <div class="team-avatar avatar-ab">AB</div>
+          <h4>Abhishek Bhat</h4>
+          <span class="team-role">Core Team Member</span>
+          <p>Voice processing, model engineering, and real-time emergency classification workflow.</p>
+        </article>
+        <article class="team-card">
+          <div class="team-avatar avatar-hd">HD</div>
+          <h4>Harsh Deep Saa S</h4>
+          <span class="team-role">Core Team Member</span>
+          <p>Acoustic testing, multilingual dataset curation, and dashboard reliability.</p>
+        </article>
+        <article class="team-card">
+          <div class="team-avatar avatar-jy">JY</div>
+          <h4>Jayashri</h4>
+          <span class="team-role">Core Team Member</span>
+          <p>User experience, alert presentation, documentation, and end-to-end validation.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Security & Privacy Highlights -->
+    <section class="card anim-enter anim-delay-3">
+      <div class="card-header">
+        <div>
+          <h3>🔐 Security &amp; Privacy Hardening</h3>
+          <p>Built with defense-in-depth protections against web and file-based attacks</p>
+        </div>
+      </div>
+      <div class="security-pills">
+        <div class="sec-item"><strong>Strict CSP &amp; Anti-XSS</strong><span>No inline script execution; safe DOM text rendering across logs &amp; labels.</span></div>
+        <div class="sec-item"><strong>CSRF &amp; Origin Lock</strong><span>Signed double-submit CSRF tokens, SameSite=Strict cookies, and Host validation.</span></div>
+        <div class="sec-item"><strong>Magic-Byte Audio Check</strong><span>Strict file signature validation, size limits, and safe decoding without injection.</span></div>
+        <div class="sec-item"><strong>Rate Limiting &amp; Local AI</strong><span>Per-client flood protection and 100% offline local inference with zero data tracking.</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>&copy; 2026 <strong>Helpify</strong> &middot; Multilingual Emergency Voice Alert System. All Rights Reserved.</p>
+      <p class="footer-team">
+        Created by <strong>Kunal Katamble</strong>, <strong>Abhishek Bhat</strong>, <strong>Harsh Deep Saa S</strong> &amp; <strong>Jayashri</strong>
+        &middot; <a href="/" class="footer-link">Back to Dashboard</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.tmp
+models/*/wavlm_embedding_cache.joblib
+logs/*.json
+data_seeds_mp3/
+data_seeds_wav/
+data/*/*.wav
+!data/*/seed_clean_001.wav

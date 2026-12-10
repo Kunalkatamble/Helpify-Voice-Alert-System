@@ -1,0 +1,274 @@
+{
+  "project": "Helpify — Multilingual Emergency Voice Alert System",
+  "trained_at": "2026-12-10 16:53:01",
+  "feature_model": "microsoft/wavlm-base-plus",
+  "backend": "pytorch-cuda",
+  "embedding_size": 1536,
+  "embedding_method": "concatenated temporal mean and standard deviation of last hidden states",
+  "classes": [
+    "English_SOS",
+    "Hindi_SOS",
+    "Kannada_SOS",
+    "Marathi_SOS",
+    "Normal_Background"
+  ],
+  "class_metadata": {
+    "English_SOS": {
+      "language": "English",
+      "native_name": "English",
+      "code": "en",
+      "is_sos": true,
+      "keywords": [
+        "Help!",
+        "Save me!",
+        "Emergency!",
+        "SOS!"
+      ],
+      "badge_color": "#ef4444"
+    },
+    "Hindi_SOS": {
+      "language": "Hindi",
+      "native_name": "हिन्दी",
+      "code": "hi",
+      "is_sos": true,
+      "keywords": [
+        "बचाओ! (Bachao)",
+        "मेरी मदद करो! (Madad karo)",
+        "कोई बचाओ!"
+      ],
+      "badge_color": "#eab308"
+    },
+    "Kannada_SOS": {
+      "language": "Kannada",
+      "native_name": "ಕನ್ನಡ",
+      "code": "kn",
+      "is_sos": true,
+      "keywords": [
+        "ಕಾಪಾಡಿ! (Kapadi)",
+        "ಸಹಾಯ ಮಾಡಿ! (Sahaya madi)",
+        "ಅಮ್ಮಾ!"
+      ],
+      "badge_color": "#f97316"
+    },
+    "Marathi_SOS": {
+      "language": "Marathi",
+      "native_name": "मराठी",
+      "code": "mr",
+      "is_sos": true,
+      "keywords": [
+        "वाचवा! (Wachwa)",
+        "मला मदत करा! (Madat kara)",
+        "धावा!"
+      ],
+      "badge_color": "#ec4899"
+    },
+    "Normal_Background": {
+      "language": "Ambient / Normal Speech",
+      "native_name": "Safe / Non-SOS",
+      "code": "bg",
+      "is_sos": false,
+      "keywords": [
+        "Everyday conversation",
+        "Ambient noise",
+        "Silence"
+      ],
+      "badge_color": "#10b981"
+    }
+  },
+  "class_counts": {
+    "English_SOS": 550,
+    "Hindi_SOS": 550,
+    "Kannada_SOS": 550,
+    "Marathi_SOS": 550,
+    "Normal_Background": 700
+  },
+  "selected_model": "SVC_C=8",
+  "selected_C": 8.0,
+  "metrics": {
+    "train": {
+      "accuracy": 1.0,
+      "log_loss": 0.0049305747396767696
+    },
+    "validation": {
+      "accuracy": 0.9908466819221968,
+      "log_loss": 0.07877083971276128
+    },
+    "test": {
+      "accuracy": 0.9840546697038725,
+      "log_loss": 0.05042314934772631
+    }
+  },
+  "per_class_test_metrics": {
+    "English_SOS": {
+      "precision": 0.9647,
+      "recall": 0.988,
+      "f1_score": 0.9762,
+      "support": 83
+    },
+    "Hindi_SOS": {
+      "precision": 1.0,
+      "recall": 0.9765,
+      "f1_score": 0.9881,
+      "support": 85
+    },
+    "Kannada_SOS": {
+      "precision": 1.0,
+      "recall": 0.9878,
+      "f1_score": 0.9939,
+      "support": 82
+    },
+    "Marathi_SOS": {
+      "precision": 0.9882,
+      "recall": 1.0,
+      "f1_score": 0.9941,
+      "support": 84
+    },
+    "Normal_Background": {
+      "precision": 0.9714,
+      "recall": 0.9714,
+      "f1_score": 0.9714,
+      "support": 105
+    }
+  },
+  "confusion_matrix": [
+    [
+      82,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      0,
+      83,
+      0,
+      0,
+      2
+    ],
+    [
+      0,
+      0,
+      81,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      84,
+      0
+    ],
+    [
+      3,
+      0,
+      0,
+      0,
+      102
+    ]
+  ],
+  "validation_C_search": [
+    {
+      "name": "LR_C=0.1",
+      "C": 0.1,
+      "validation_accuracy": 0.9702517162471396,
+      "validation_log_loss": 0.08149616570592162
+    },
+    {
+      "name": "LR_C=0.5",
+      "C": 0.5,
+      "validation_accuracy": 0.977116704805492,
+      "validation_log_loss": 0.06857679192828592
+    },
+    {
+      "name": "LR_C=1",
+      "C": 1.0,
+      "validation_accuracy": 0.977116704805492,
+      "validation_log_loss": 0.06752472427807274
+    },
+    {
+      "name": "LR_C=5",
+      "C": 5.0,
+      "validation_accuracy": 0.9633867276887872,
+      "validation_log_loss": 0.10997006685527273
+    },
+    {
+      "name": "SVC_C=2",
+      "C": 2.0,
+      "validation_accuracy": 0.9839816933638444,
+      "validation_log_loss": 0.09168166864572079
+    },
+    {
+      "name": "L2SVC_C=2",
+      "C": 2.0,
+      "validation_accuracy": 0.9839816933638444,
+      "validation_log_loss": 0.08411064840645995
+    },
+    {
+      "name": "SVC_C=3",
+      "C": 3.0,
+      "validation_accuracy": 0.988558352402746,
+      "validation_log_loss": 0.0833837324987756
+    },
+    {
+      "name": "L2SVC_C=3",
+      "C": 3.0,
+      "validation_accuracy": 0.9862700228832952,
+      "validation_log_loss": 0.08169498219983277
+    },
+    {
+      "name": "SVC_C=5",
+      "C": 5.0,
+      "validation_accuracy": 0.9908466819221968,
+      "validation_log_loss": 0.07896541760908413
+    },
+    {
+      "name": "L2SVC_C=5",
+      "C": 5.0,
+      "validation_accuracy": 0.988558352402746,
+      "validation_log_loss": 0.08134841494101709
+    },
+    {
+      "name": "SVC_C=8",
+      "C": 8.0,
+      "validation_accuracy": 0.9908466819221968,
+      "validation_log_loss": 0.07877083971276128
+    },
+    {
+      "name": "L2SVC_C=8",
+      "C": 8.0,
+      "validation_accuracy": 0.988558352402746,
+      "validation_log_loss": 0.07978608531064076
+    },
+    {
+      "name": "MLP_a=0.5",
+      "C": 0.5,
+      "validation_accuracy": 0.9679633867276888,
+      "validation_log_loss": 0.14471377228308024
+    },
+    {
+      "name": "MLP_a=1.5",
+      "C": 1.5,
+      "validation_accuracy": 0.9610983981693364,
+      "validation_log_loss": 0.2236212549126483
+    },
+    {
+      "name": "SVC+LR",
+      "C": 1.0,
+      "validation_accuracy": 0.988558352402746,
+      "validation_log_loss": 0.06424409519082959
+    },
+    {
+      "name": "Ensemble",
+      "C": 1.0,
+      "validation_accuracy": 0.988558352402746,
+      "validation_log_loss": 0.08064672844213393
+    }
+  ],
+  "split_counts": {
+    "train": 2024,
+    "validation": 437,
+    "test": 439,
+    "total": 2900
+  }
+}

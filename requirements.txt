@@ -1,0 +1,15 @@
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+numpy>=1.26
+scipy>=1.12
+scikit-learn>=1.4
+joblib>=1.3
+safetensors>=0.4
+soundfile>=0.12
+huggingface_hub>=0.23
+Pillow>=10.0
+edge-tts>=6.1.19
+# Optional (used automatically when supported by OS policy):
+# torch>=2.2
+# transformers>=4.45
