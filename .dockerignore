@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.git/
+.venv/
+*.tmp
+*.docx
+*.pdf
+reports/
+tests/
+data_seeds_mp3/
+data_seeds_wav/
+logs/*.json
+models/*/wavlm_embedding_cache.joblib
+data/*/*.wav
+!data/*/seed_clean_001.wav

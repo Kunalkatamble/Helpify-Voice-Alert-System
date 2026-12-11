@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import math
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -173,6 +174,45 @@ AwaitAction ($prep.TranscodeAsync())
         dst_path.unlink(missing_ok=True)
 
 
+def _decode_with_ffmpeg(src_path: Path) -> tuple[int, np.ndarray]:
+    """Decode compressed audio containers to 16 kHz mono WAV via ffmpeg without shell interpolation."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if not ffmpeg_bin:
+        raise RuntimeError("ffmpeg executable is not available.")
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        dst_path = Path(tmp.name)
+    try:
+        res = subprocess.run(
+            [
+                ffmpeg_bin,
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-i",
+                str(src_path.resolve()),
+                "-ar",
+                str(SAMPLE_RATE),
+                "-ac",
+                "1",
+                "-acodec",
+                "pcm_s16le",
+                "-t",
+                str(MAX_AUDIO_SECONDS),
+                str(dst_path.resolve()),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if res.returncode != 0:
+            raise RuntimeError("ffmpeg decoding failed.")
+        sr, raw = wavfile.read(str(dst_path))
+        return sr, _pcm_to_float32(raw)
+    finally:
+        dst_path.unlink(missing_ok=True)
+
+
 def read_raw_waveform(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
     """Read an audio file from disk into mono float32 at sample_rate without trimming."""
     file_path = Path(path)
@@ -212,7 +252,18 @@ def read_raw_waveform(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.nd
                 pass
 
     if audio is None or sr is None:
-        sr, audio = _decode_with_windows_media(file_path)
+        if shutil.which("ffmpeg"):
+            try:
+                sr, audio = _decode_with_ffmpeg(file_path)
+            except Exception:
+                audio = None
+                sr = None
+
+    if audio is None or sr is None:
+        if sys.platform == "win32":
+            sr, audio = _decode_with_windows_media(file_path)
+        else:
+            raise RuntimeError("Audio decoding failed.")
 
     if audio.size == 0:
         raise ValueError(f"Audio file is empty or unreadable: {file_path}")

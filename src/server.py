@@ -56,6 +56,15 @@ ALLOWED_CLASSES = frozenset({
     "Normal_Background",
 })
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]", "testclient", "testserver"}
+IS_HF_SPACE = bool(os.environ.get("SPACE_HOST", "").strip())
+for _env_key in ("SPACE_HOST", "RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN", "KOYEB_PUBLIC_DOMAIN"):
+    _val = (os.environ.get(_env_key) or "").strip().lower()
+    if _val:
+        ALLOWED_HOSTS.add(_val.split(":", 1)[0])
+for _extra in (os.environ.get("HELPIFY_ALLOWED_HOSTS") or "").split(","):
+    _host = _extra.strip().lower().split(":", 1)[0]
+    if _host:
+        ALLOWED_HOSTS.add(_host)
 SAFE_DEMO_FILENAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.wav$")
 SAFE_TEXT_STRIP_RE = re.compile(r"[\x00-\x1f\x7f<>\"'&;\\/`]")
 
@@ -87,7 +96,8 @@ def _set_csrf_cookie(response: Response, token: str) -> None:
         key=CSRF_COOKIE_NAME,
         value=token,
         httponly=False,  # Readable by same-origin JS for double-submit header
-        samesite="strict",
+        samesite="none" if IS_HF_SPACE else "strict",
+        secure=IS_HF_SPACE,
         path="/",
     )
 
@@ -347,6 +357,11 @@ async def security_guard_middleware(request: Request, call_next):
     response = await call_next(request)
 
     # 5. Strict HTTP Security Headers on every response
+    frame_policy = (
+        "frame-ancestors 'self' https://huggingface.co https://*.huggingface.co"
+        if IS_HF_SPACE
+        else "frame-ancestors 'none'"
+    )
     response.headers["Content-Security-Policy"] = (
         "default-src 'self'; "
         "script-src 'self'; "
@@ -357,11 +372,12 @@ async def security_guard_middleware(request: Request, call_next):
         "font-src 'self'; "
         "object-src 'none'; "
         "base-uri 'self'; "
-        "frame-ancestors 'none'; "
+        f"{frame_policy}; "
         "form-action 'self'"
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
+    if not IS_HF_SPACE:
+        response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "0"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Permissions-Policy"] = (
@@ -687,9 +703,11 @@ def serve_favicon():
 
 
 def main():
+    default_host = "0.0.0.0" if (os.environ.get("PORT") or IS_HF_SPACE) else "127.0.0.1"
+    default_port = int(os.environ.get("PORT", "7860" if IS_HF_SPACE else "8080"))
     parser = argparse.ArgumentParser(description="Start the Helpify Web Dashboard & API server.")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default=default_host)
+    parser.add_argument("--port", type=int, default=default_port)
     args = parser.parse_args()
     if args.host not in {"127.0.0.1", "localhost", "::1", "0.0.0.0", "::"}:
         ALLOWED_HOSTS.add(_extract_hostname(args.host))
