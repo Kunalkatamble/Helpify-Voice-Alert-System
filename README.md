@@ -2,6 +2,7 @@
 
 A real-time, security-hardened multilingual emergency SOS voice detection system powered by frozen **Microsoft WavLM Base Plus** (`1,536-D` speech representations) and an **RBF Support Vector Classifier (`C=8`)** trained on 2,900 multilingual clips (`98.4%` held-out test accuracy), paired with an animated dark-themed Web Dashboard and About page.
 
+**Live Demo:** <https://helpify-voice-alert-system.onrender.com> *(Render Free Tier — first wake-up after idle may take ~45–60s)*  
 **Repository:** <https://github.com/Kunalkatamble/Helpify-Voice-Alert-System>
 
 ## Team & Credits
