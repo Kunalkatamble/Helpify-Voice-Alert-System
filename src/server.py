@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import gc
 import hashlib
 import hmac
@@ -458,10 +459,12 @@ def _classify_waveform(
     active_audio = extract_active_speech(raw_audio, SAMPLE_RATE) if use_vad else raw_audio
     prepared = prepare_waveform(active_audio, SAMPLE_RATE)
     with state.lock:
-        embedding = state.engine.encode_waveforms([prepared])[0]
-        scaler = state.bundle["scaler"]
-        classifier = state.bundle["classifier"]
-        raw_scores = classifier.predict_proba(scaler.transform([embedding]))[0]
+        engine = state.engine
+        bundle = state.bundle
+    embedding = engine.encode_waveforms([prepared])[0]
+    scaler = bundle["scaler"]
+    classifier = bundle["classifier"]
+    raw_scores = classifier.predict_proba(scaler.transform([embedding]))[0]
 
     best_idx = int(np.argmax(raw_scores))
     best_label = labels[best_idx]
@@ -561,15 +564,17 @@ async def api_predict(
     try:
         validated_suffix = validate_audio_magic(content, suffix)
         if validated_suffix == ".wav":
-            audio = read_wav_bytes(content, sample_rate=SAMPLE_RATE, suffix=".wav")
+            audio = await asyncio.to_thread(read_wav_bytes, content, SAMPLE_RATE, ".wav")
         else:
-            with tempfile.NamedTemporaryFile(suffix=validated_suffix, delete=False) as tmp:
-                tmp.write(content)
-                tmp_path = Path(tmp.name)
-            try:
-                audio = read_raw_waveform(tmp_path, sample_rate=SAMPLE_RATE)
-            finally:
-                tmp_path.unlink(missing_ok=True)
+            def _decode_non_wav():
+                with tempfile.NamedTemporaryFile(suffix=validated_suffix, delete=False) as tmp:
+                    tmp.write(content)
+                    tmp_path = Path(tmp.name)
+                try:
+                    return read_raw_waveform(tmp_path, sample_rate=SAMPLE_RATE)
+                finally:
+                    tmp_path.unlink(missing_ok=True)
+            audio = await asyncio.to_thread(_decode_non_wav)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except HTTPException:
@@ -577,7 +582,13 @@ async def api_predict(
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Unable to decode uploaded audio file.") from exc
 
-    result = _classify_waveform(audio, threshold=safe_threshold, min_margin=0.05, silence_gate=0.0)
+    result = await asyncio.to_thread(
+        _classify_waveform,
+        audio,
+        safe_threshold,
+        0.05,
+        0.0,
+    )
     result["filename"] = safe_filename
     result["source"] = safe_source
 
@@ -611,19 +622,20 @@ async def api_predict_live(
 
     content = await _read_upload_limited(file, MAX_LIVE_BYTES)
     try:
-        audio = read_wav_bytes(content, sample_rate=SAMPLE_RATE, suffix=".wav")
+        audio = await asyncio.to_thread(read_wav_bytes, content, SAMPLE_RATE, ".wav")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid live audio stream.") from exc
 
-    result = _classify_waveform(
+    result = await asyncio.to_thread(
+        _classify_waveform,
         audio,
-        threshold=safe_threshold,
-        min_margin=safe_margin,
-        silence_gate=0.003,
-        use_vad=True,
-        max_bg_prob=0.45,
+        safe_threshold,
+        safe_margin,
+        0.003,
+        True,
+        0.45,
     )
     result["source"] = "Live Microphone"
 
