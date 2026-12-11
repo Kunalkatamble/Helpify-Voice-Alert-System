@@ -12,7 +12,6 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
 from sklearn.ensemble import VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, log_loss
@@ -212,7 +211,9 @@ def arrays(items, table: dict[str, np.ndarray]):
     return X, y
 
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+def _load_font(size: int):
+    from PIL import ImageFont
+
     for candidate in ("segoeui.ttf", "arial.ttf", "calibri.ttf"):
         try:
             return ImageFont.truetype(candidate, size)
@@ -223,6 +224,8 @@ def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 def render_reports_png(output_dir: Path, labels: list[str], selection: list[dict], final_metrics: dict, matrix: np.ndarray):
     """Render clean dark-mode PNG evaluation plots using Pillow."""
+    from PIL import Image, ImageDraw
+
     # 1. Confusion Matrix PNG
     n = len(labels)
     cell = 96
