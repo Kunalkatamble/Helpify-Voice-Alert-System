@@ -1,8 +1,10 @@
 """WavLM Base Plus frozen feature extractor with automatic Smart-App-Control-safe NumPy engine."""
 from __future__ import annotations
 
+import gc
 import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -63,12 +65,20 @@ class NumpyWavLMEngine:
 
     backend_name = "safetensors-numpy-blas"
 
-    def __init__(self, config_path: Path, safetensors_path: Path):
-        import safetensors.numpy as st
+    def __init__(self, config_path: Path, safetensors_path: Path, use_fp16: bool | None = None):
+        import safetensors
+
+        if use_fp16 is None:
+            flag = (os.environ.get("HELPIFY_FP16_WEIGHTS") or "").strip().lower()
+            use_fp16 = (flag in {"1", "true", "yes"}) or bool(
+                os.environ.get("RENDER") or os.environ.get("PORT")
+            )
+        self.use_fp16 = bool(use_fp16)
+        wdtype = np.float16 if self.use_fp16 else np.float32
+        if self.use_fp16:
+            self.backend_name = "safetensors-numpy-fp16"
 
         self.config = json.loads(config_path.read_text(encoding="utf-8"))
-        tensors = st.load_file(str(safetensors_path))
-
         self.conv_kernels: list[int] = list(self.config["conv_kernel"])
         self.conv_strides: list[int] = list(self.config["conv_stride"])
         self.eps = float(self.config.get("layer_norm_eps", 1e-5))
@@ -79,64 +89,66 @@ class NumpyWavLMEngine:
         self.num_buckets = int(self.config.get("num_buckets", 320))
         self.max_distance = int(self.config.get("max_bucket_distance", 800))
 
-        # Prepack 7 feature-extractor 1D conv weights as 2D SGEMM matrices (in_c * k, out_c)
-        self.conv_weights_t: list[np.ndarray] = []
-        for idx in range(len(self.conv_kernels)):
-            w = tensors[f"feature_extractor.conv_layers.{idx}.conv.weight"]  # (out_c, in_c, k)
-            out_c, in_c, k = w.shape
-            self.conv_weights_t.append(np.ascontiguousarray(w.reshape(out_c, in_c * k).T))
+        with safetensors.safe_open(str(safetensors_path), framework="numpy") as tensors:
+            # Prepack 7 feature-extractor 1D conv weights as 2D SGEMM matrices (in_c * k, out_c)
+            self.conv_weights_t: list[np.ndarray] = []
+            for idx in range(len(self.conv_kernels)):
+                w = tensors.get_tensor(f"feature_extractor.conv_layers.{idx}.conv.weight")
+                out_c, in_c, k = w.shape
+                self.conv_weights_t.append(np.ascontiguousarray(w.reshape(out_c, in_c * k).T, dtype=wdtype))
 
-        self.conv0_gn_w = tensors["feature_extractor.conv_layers.0.layer_norm.weight"][:, None]
-        self.conv0_gn_b = tensors["feature_extractor.conv_layers.0.layer_norm.bias"][:, None]
+            self.conv0_gn_w = tensors.get_tensor("feature_extractor.conv_layers.0.layer_norm.weight")[:, None].astype(np.float32)
+            self.conv0_gn_b = tensors.get_tensor("feature_extractor.conv_layers.0.layer_norm.bias")[:, None].astype(np.float32)
 
-        # Feature projection
-        self.fp_ln_w = tensors["feature_projection.layer_norm.weight"]
-        self.fp_ln_b = tensors["feature_projection.layer_norm.bias"]
-        self.fp_proj_wt = np.ascontiguousarray(tensors["feature_projection.projection.weight"].T)
-        self.fp_proj_b = tensors["feature_projection.projection.bias"]
+            # Feature projection
+            self.fp_ln_w = tensors.get_tensor("feature_projection.layer_norm.weight").astype(np.float32)
+            self.fp_ln_b = tensors.get_tensor("feature_projection.layer_norm.bias").astype(np.float32)
+            self.fp_proj_wt = np.ascontiguousarray(tensors.get_tensor("feature_projection.projection.weight").T, dtype=wdtype)
+            self.fp_proj_b = tensors.get_tensor("feature_projection.projection.bias").astype(np.float32)
 
-        # Grouped positional convolution (groups=16, kernel=128)
-        self.pos_kernel = int(self.config.get("num_conv_pos_embeddings", 128))
-        self.pos_groups = int(self.config.get("num_conv_pos_embedding_groups", 16))
-        wv = tensors["encoder.pos_conv_embed.conv.weight_v"]  # (768, 48, 128)
-        wg = tensors["encoder.pos_conv_embed.conv.weight_g"]  # (1, 1, 128)
-        wnorm = np.sqrt(np.sum(wv * wv, axis=(0, 1), keepdims=True) + 1e-12)
-        pos_w = wv * (wg / wnorm)  # (768, 48, 128)
-        c_per_group = self.hidden_size // self.pos_groups
-        # Shape (groups, c_per_group * kernel, out_per_group)
-        self.pos_wt = np.ascontiguousarray(
-            pos_w.reshape(self.pos_groups, c_per_group, c_per_group * self.pos_kernel).transpose(0, 2, 1)
-        )
-        self.pos_b = tensors["encoder.pos_conv_embed.conv.bias"]
+            # Grouped positional convolution (groups=16, kernel=128)
+            self.pos_kernel = int(self.config.get("num_conv_pos_embeddings", 128))
+            self.pos_groups = int(self.config.get("num_conv_pos_embedding_groups", 16))
+            wv = tensors.get_tensor("encoder.pos_conv_embed.conv.weight_v").astype(np.float32)
+            wg = tensors.get_tensor("encoder.pos_conv_embed.conv.weight_g").astype(np.float32)
+            wnorm = np.sqrt(np.sum(wv * wv, axis=(0, 1), keepdims=True) + 1e-12)
+            pos_w = wv * (wg / wnorm)
+            c_per_group = self.hidden_size // self.pos_groups
+            self.pos_wt = np.ascontiguousarray(
+                pos_w.reshape(self.pos_groups, c_per_group, c_per_group * self.pos_kernel).transpose(0, 2, 1),
+                dtype=wdtype,
+            )
+            self.pos_b = tensors.get_tensor("encoder.pos_conv_embed.conv.bias").astype(np.float32)
 
-        self.enc_ln_w = tensors["encoder.layer_norm.weight"]
-        self.enc_ln_b = tensors["encoder.layer_norm.bias"]
-        self.rel_attn_embed = tensors["encoder.layers.0.attention.rel_attn_embed.weight"]  # (320, 12)
+            self.enc_ln_w = tensors.get_tensor("encoder.layer_norm.weight").astype(np.float32)
+            self.enc_ln_b = tensors.get_tensor("encoder.layer_norm.bias").astype(np.float32)
+            self.rel_attn_embed = tensors.get_tensor("encoder.layers.0.attention.rel_attn_embed.weight").astype(np.float32)
 
-        self.layers = []
-        for i in range(int(self.config["num_hidden_layers"])):
-            prefix = f"encoder.layers.{i}"
-            self.layers.append({
-                "gru_const": tensors[f"{prefix}.attention.gru_rel_pos_const"].reshape(self.num_heads, 1, 1),
-                "gru_wt": np.ascontiguousarray(tensors[f"{prefix}.attention.gru_rel_pos_linear.weight"].T),
-                "gru_b": tensors[f"{prefix}.attention.gru_rel_pos_linear.bias"],
-                "q_wt": np.ascontiguousarray(tensors[f"{prefix}.attention.q_proj.weight"].T),
-                "q_b": tensors[f"{prefix}.attention.q_proj.bias"],
-                "k_wt": np.ascontiguousarray(tensors[f"{prefix}.attention.k_proj.weight"].T),
-                "k_b": tensors[f"{prefix}.attention.k_proj.bias"],
-                "v_wt": np.ascontiguousarray(tensors[f"{prefix}.attention.v_proj.weight"].T),
-                "v_b": tensors[f"{prefix}.attention.v_proj.bias"],
-                "out_wt": np.ascontiguousarray(tensors[f"{prefix}.attention.out_proj.weight"].T),
-                "out_b": tensors[f"{prefix}.attention.out_proj.bias"],
-                "ln1_w": tensors[f"{prefix}.layer_norm.weight"],
-                "ln1_b": tensors[f"{prefix}.layer_norm.bias"],
-                "fc1_wt": np.ascontiguousarray(tensors[f"{prefix}.feed_forward.intermediate_dense.weight"].T),
-                "fc1_b": tensors[f"{prefix}.feed_forward.intermediate_dense.bias"],
-                "fc2_wt": np.ascontiguousarray(tensors[f"{prefix}.feed_forward.output_dense.weight"].T),
-                "fc2_b": tensors[f"{prefix}.feed_forward.output_dense.bias"],
-                "ln2_w": tensors[f"{prefix}.final_layer_norm.weight"],
-                "ln2_b": tensors[f"{prefix}.final_layer_norm.bias"],
-            })
+            self.layers = []
+            for i in range(int(self.config["num_hidden_layers"])):
+                prefix = f"encoder.layers.{i}"
+                self.layers.append({
+                    "gru_const": tensors.get_tensor(f"{prefix}.attention.gru_rel_pos_const").astype(np.float32).reshape(self.num_heads, 1, 1),
+                    "gru_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.attention.gru_rel_pos_linear.weight").T, dtype=np.float32),
+                    "gru_b": tensors.get_tensor(f"{prefix}.attention.gru_rel_pos_linear.bias").astype(np.float32),
+                    "q_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.attention.q_proj.weight").T, dtype=wdtype),
+                    "q_b": tensors.get_tensor(f"{prefix}.attention.q_proj.bias").astype(np.float32),
+                    "k_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.attention.k_proj.weight").T, dtype=wdtype),
+                    "k_b": tensors.get_tensor(f"{prefix}.attention.k_proj.bias").astype(np.float32),
+                    "v_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.attention.v_proj.weight").T, dtype=wdtype),
+                    "v_b": tensors.get_tensor(f"{prefix}.attention.v_proj.bias").astype(np.float32),
+                    "out_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.attention.out_proj.weight").T, dtype=wdtype),
+                    "out_b": tensors.get_tensor(f"{prefix}.attention.out_proj.bias").astype(np.float32),
+                    "ln1_w": tensors.get_tensor(f"{prefix}.layer_norm.weight").astype(np.float32),
+                    "ln1_b": tensors.get_tensor(f"{prefix}.layer_norm.bias").astype(np.float32),
+                    "fc1_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.feed_forward.intermediate_dense.weight").T, dtype=wdtype),
+                    "fc1_b": tensors.get_tensor(f"{prefix}.feed_forward.intermediate_dense.bias").astype(np.float32),
+                    "fc2_wt": np.ascontiguousarray(tensors.get_tensor(f"{prefix}.feed_forward.output_dense.weight").T, dtype=wdtype),
+                    "fc2_b": tensors.get_tensor(f"{prefix}.feed_forward.output_dense.bias").astype(np.float32),
+                    "ln2_w": tensors.get_tensor(f"{prefix}.final_layer_norm.weight").astype(np.float32),
+                    "ln2_b": tensors.get_tensor(f"{prefix}.final_layer_norm.bias").astype(np.float32),
+                })
+        gc.collect()
 
     def _compute_position_bias(self, length: int) -> np.ndarray:
         ctx = np.arange(length, dtype=np.int64)[:, None]
@@ -167,7 +179,7 @@ class NumpyWavLMEngine:
             in_c = h.shape[0]
             win = np.lib.stride_tricks.sliding_window_view(h, k, axis=1)[:, ::s, :]
             cols = np.ascontiguousarray(win.transpose(1, 0, 2)).reshape(win.shape[1], in_c * k)
-            out = cols @ wt  # (L_out, out_c)
+            out = cols @ wt.astype(np.float32, copy=False)  # (L_out, out_c)
             h = out.T  # (out_c, L_out)
             if idx == 0:
                 mean = np.mean(h, axis=1, keepdims=True)
@@ -177,7 +189,7 @@ class NumpyWavLMEngine:
 
         # Feature projection: (T, 512) -> (T, 768)
         x = _layer_norm(h.T, self.fp_ln_w, self.fp_ln_b, self.eps)
-        x = x @ self.fp_proj_wt + self.fp_proj_b
+        x = x @ self.fp_proj_wt.astype(np.float32, copy=False) + self.fp_proj_b
         seq_len = x.shape[0]
 
         # Grouped positional conv embedding
@@ -191,7 +203,7 @@ class NumpyWavLMEngine:
         pcols = np.ascontiguousarray(pwin.transpose(0, 2, 1, 3)).reshape(
             self.pos_groups, seq_len, c_grp * self.pos_kernel
         )
-        pout = np.matmul(pcols, self.pos_wt)  # (groups, T, c_grp)
+        pout = np.matmul(pcols, self.pos_wt.astype(np.float32, copy=False))  # (groups, T, c_grp)
         pos_emb = pout.transpose(1, 0, 2).reshape(seq_len, self.hidden_size) + self.pos_b
         x = _layer_norm(x + _gelu(pos_emb), self.enc_ln_w, self.enc_ln_b, self.eps)
 
@@ -207,9 +219,9 @@ class NumpyWavLMEngine:
             gate = gate_a * (gate_b * layer["gru_const"] - 1.0) + 2.0
             gated_bias = gate * pos_bias
 
-            q = (x @ layer["q_wt"] + layer["q_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2) * self.scale
-            k = (x @ layer["k_wt"] + layer["k_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2)
-            v = (x @ layer["v_wt"] + layer["v_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2)
+            q = (x @ layer["q_wt"].astype(np.float32, copy=False) + layer["q_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2) * self.scale
+            k = (x @ layer["k_wt"].astype(np.float32, copy=False) + layer["k_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2)
+            v = (x @ layer["v_wt"].astype(np.float32, copy=False) + layer["v_b"]).reshape(seq_len, self.num_heads, self.head_dim).transpose(1, 0, 2)
 
             scores = np.matmul(q, k.transpose(0, 2, 1)) + gated_bias
             scores_max = np.max(scores, axis=-1, keepdims=True)
@@ -217,10 +229,10 @@ class NumpyWavLMEngine:
             probs = exp_scores / np.sum(exp_scores, axis=-1, keepdims=True)
 
             attn = np.matmul(probs, v).transpose(1, 0, 2).reshape(seq_len, self.hidden_size)
-            attn_out = attn @ layer["out_wt"] + layer["out_b"]
+            attn_out = attn @ layer["out_wt"].astype(np.float32, copy=False) + layer["out_b"]
             x = _layer_norm(residual + attn_out, layer["ln1_w"], layer["ln1_b"], self.eps)
 
-            ff = _gelu(x @ layer["fc1_wt"] + layer["fc1_b"]) @ layer["fc2_wt"] + layer["fc2_b"]
+            ff = _gelu(x @ layer["fc1_wt"].astype(np.float32, copy=False) + layer["fc1_b"]) @ layer["fc2_wt"].astype(np.float32, copy=False) + layer["fc2_b"]
             x = _layer_norm(x + ff, layer["ln2_w"], layer["ln2_b"], self.eps)
 
         mean = x.mean(axis=0)

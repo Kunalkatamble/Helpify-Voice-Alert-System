@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: helpify-voice-alert-system
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: HELPIFY_FP16_WEIGHTS
+        value: "1"

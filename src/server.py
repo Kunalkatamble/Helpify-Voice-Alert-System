@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import math
@@ -124,6 +126,16 @@ def _validate_unit_float(value: float, name: str, lo: float, hi: float) -> float
     return float(value)
 
 
+def _is_render_internal_health_host(raw_path: str, hostname: str) -> bool:
+    if raw_path != "/healthz" or not os.environ.get("RENDER"):
+        return False
+    try:
+        ip = ipaddress.ip_address(hostname)
+        return ip.is_private or ip.is_loopback
+    except ValueError:
+        return False
+
+
 def _extract_hostname(host_header: str) -> str:
     host = host_header.strip().lower()
     if host.startswith("["):
@@ -204,6 +216,7 @@ class HelpifyState:
             if self.engine is None:
                 self.engine = load_wavlm_engine()
             self.reload_classifier()
+            gc.collect()
 
     def reload_classifier(self):
         with self.lock:
@@ -301,7 +314,7 @@ async def security_guard_middleware(request: Request, call_next):
     # 2. Trusted Host check (prevents DNS rebinding attacks)
     host_header = request.headers.get("host", "")
     hostname = _extract_hostname(host_header)
-    if hostname not in ALLOWED_HOSTS:
+    if hostname not in ALLOWED_HOSTS and not _is_render_internal_health_host(raw_path, hostname):
         return JSONResponse(status_code=400, content={"detail": "Invalid Host header."})
 
     # 3. Rate limiting on API routes
@@ -490,6 +503,15 @@ def _classify_waveform(
         "inference_ms": round((time.perf_counter() - t0) * 1000.0, 1),
         "probabilities": probs_map,
         "envelope": _waveform_envelope(raw_audio),
+    }
+
+
+@app.get("/healthz")
+def healthz():
+    return {
+        "status": "ok",
+        "model_loaded": state.bundle is not None,
+        "engine_ready": state.engine is not None,
     }
 
 
